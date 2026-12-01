@@ -1,5 +1,8 @@
 const userModel = require("../../models/user.model");
+
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
+const sendEmail = require("../../services/sendEmail");
 
 // Register User
 const registerUser = async (req, res) => {
@@ -14,12 +17,9 @@ const registerUser = async (req, res) => {
       });
     }
 
-    const existingUser = await userModel.findOne([
-      { email },
-      { userName },
-      { phoneNumber },
-    ]);
-
+    const existingUser = await userModel.findOne({
+      $or: [{ email }, { userName }, { phoneNumber }],
+    });
     if (existingUser) {
       if (existingUser.email === email) {
         return res.status(400).json({
@@ -116,4 +116,93 @@ const loginUser = async (req, res) => {
   }
 };
 
-module.exports = { registerUser, loginUser };
+// Forgot Password
+const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide an email",
+      });
+    }
+
+    const existingEmail = await userModel.findOne({ email });
+
+    if (!existingEmail) {
+      return res.status(400).json({
+        success: false,
+        message: "Email not found",
+      });
+    }
+
+    const sendOtp = crypto.randomInt(1000000, 9999999).toString();
+
+    await sendEmail({
+      email,
+      subject: "Password Reset OTP",
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; color: #333;">
+    
+          <h2 style="color: #1a73e8;">OTP Verification</h2>
+    
+          <p>Dear Sir/Madam,</p>
+    
+          <p>
+            We received a request to reset the password associated with your account.
+            Please use the One-Time Password (OTP) below to proceed:
+          </p>
+    
+          <div
+            style="
+              background-color: #f4f4f4;
+              border: 1px solid #ddd;
+              border-radius: 8px;
+              padding: 20px;
+              text-align: center;
+              margin: 20px 0;
+            "
+          >
+            <h1 style="margin: 0; letter-spacing: 8px; color: #1a73e8;">
+              ${sendOtp}
+            </h1>
+          </div>
+    
+          <p>
+            This OTP is valid for <strong>10 minutes</strong>.
+            Please do not share this code with anyone.
+          </p>
+    
+          <p>
+            If you did not request a password reset, you may safely ignore this email.
+          </p>
+    
+          <br>
+    
+          <p>Regards,</p>
+          <p><strong>Mini-Feed</strong></p>
+    
+          <hr>
+    
+          <p style="font-size: 12px; color: #777;">
+            This is an automated message. Please do not reply to this email.
+          </p>
+    
+        </div>
+      `,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "OTP sent successfully",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
+
+module.exports = { registerUser, loginUser, forgotPassword };
