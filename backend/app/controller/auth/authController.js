@@ -130,9 +130,9 @@ const forgotPassword = async (req, res) => {
     }
 
     // Find Existing User Email
-    const existingEmail = await userModel.findOne({ email });
+    const userExist = await userModel.findOne({ email });
 
-    if (!existingEmail) {
+    if (!userExist) {
       return res.status(400).json({
         success: false,
         message: "Email not found",
@@ -145,9 +145,10 @@ const forgotPassword = async (req, res) => {
     // Hash OTP
     const hashedOtp = await bcrypt.hash(sendOtp, 12);
 
-    existingEmail.otp = hashedOtp;
+    userExist.otp = hashedOtp;
+    userExist.isOtpVerified = true;
 
-    await existingEmail.save();
+    await userExist.save();
 
     await sendEmail({
       email,
@@ -220,6 +221,7 @@ const verifyOtp = async (req, res) => {
   try {
     const { email, otp } = req.body;
 
+    // Validation
     if (!email || !otp) {
       return res.status(400).json({
         success: false,
@@ -227,24 +229,27 @@ const verifyOtp = async (req, res) => {
       });
     }
 
-    const user = await userModel.findOne({ email });
+    // Find user with provided email
+    const userExist = await userModel.findOne({ email });
 
-    if (!user) {
+    if (!userExist) {
       return res.status(400).json({
         success: false,
         message: "Email not registered",
       });
     }
 
-    if (user.otp !== otp) {
+    // Verify OTP
+    if (userExist.otp !== otp) {
       return res.status(400).json({
         success: false,
         message: "OTP invalid",
       });
     }
 
-    user.otp = null;
-    await user.save();
+    userExist.otp = null;
+    userExist.isOtpVerified = true;
+    await userExist.save();
 
     return res.status(200).json({
       success: true,
@@ -253,11 +258,68 @@ const verifyOtp = async (req, res) => {
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: error.message || "Something went wrong",
+      message: error.message,
     });
   }
 };
 
+// Reset Password
+const resetPassword = async (req, res) => {
+  try {
+    const { email, newPassword, confirmPassword } = req.body;
 
+    // Validation
+    if (!email || !newPassword || !confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide email, newPassword and confirmPassword",
+      });
+    }
+
+    // Check if passwords match
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "NewPassword doesn't match ConfirmPassword",
+      });
+    }
+
+    // Find user by email
+    const user = await userModel.findOne({ email });
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "User email not registered",
+      });
+    }
+
+    if (user.isOtpVerified === false) {
+      return res.status(404).json({
+        success: false,
+        message: "You cannot perform this action",
+      });
+    }
+
+    // Hash the new password
+    const hashPassword = await bcrypt.hash(newPassword, 12);
+
+    // Update password
+    user.password = hashPassword;
+    user.isOtpVerified = false;
+
+    await user.save();
+
+    return res.status(201).json({
+      success: true,
+      message: "Password reset successfully",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
 
 module.exports = { registerUser, loginUser, forgotPassword, verifyOtp };

@@ -28,7 +28,11 @@ const userSchema = new mongoose.Schema(
     },
     otp: {
       type: Number,
-    }
+    },
+    isOtpVerified: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,
