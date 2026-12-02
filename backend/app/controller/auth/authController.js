@@ -121,6 +121,7 @@ const forgotPassword = async (req, res) => {
   try {
     const { email } = req.body;
 
+    // Validation
     if (!email) {
       return res.status(400).json({
         success: false,
@@ -128,6 +129,7 @@ const forgotPassword = async (req, res) => {
       });
     }
 
+    // Find Existing User Email
     const existingEmail = await userModel.findOne({ email });
 
     if (!existingEmail) {
@@ -137,11 +139,19 @@ const forgotPassword = async (req, res) => {
       });
     }
 
-    const sendOtp = crypto.randomInt(1000000, 9999999).toString();
+    // Send OTP
+    const sendOtp = crypto.randomInt(100000, 999999).toString();
+
+    // Hash OTP
+    const hashedOtp = await bcrypt.hash(sendOtp, 12);
+
+    existingEmail.otp = hashedOtp;
+
+    await existingEmail.save();
 
     await sendEmail({
       email,
-      subject: "Password Reset OTP",
+      subject: "Password Reset OTP for Mini-Feed",
       html: `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; color: #333;">
     
@@ -205,4 +215,49 @@ const forgotPassword = async (req, res) => {
   }
 };
 
-module.exports = { registerUser, loginUser, forgotPassword };
+// Verify OTP
+const verifyOtp = async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+
+    if (!email || !otp) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide email and otp",
+      });
+    }
+
+    const user = await userModel.findOne({ email });
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Email not registered",
+      });
+    }
+
+    if (user.otp !== otp) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP invalid",
+      });
+    }
+
+    user.otp = null;
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "OTP match successfully",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Something went wrong",
+    });
+  }
+};
+
+
+
+module.exports = { registerUser, loginUser, forgotPassword, verifyOtp };
