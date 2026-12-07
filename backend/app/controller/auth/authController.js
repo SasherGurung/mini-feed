@@ -1,8 +1,9 @@
-const userModel = require("../../models/user.model");
-
 const bcrypt = require("bcryptjs");
 const crypto = require("crypto");
+
+const userModel = require("../../models/user.model");
 const sendEmail = require("../../services/sendEmail");
+const generateToken = require("../../utility/generateToken");
 
 // Register User
 const registerUser = async (req, res) => {
@@ -52,6 +53,10 @@ const registerUser = async (req, res) => {
       phoneNumber,
     });
 
+    // Generate Token
+    const token = generateToken(user._id);
+
+    // data: user, {Its bad way cuz its gonna show the password as well even tho its hashed}
     return res.status(201).json({
       success: true,
       message: "User registered successfully",
@@ -60,8 +65,8 @@ const registerUser = async (req, res) => {
         userName: user.userName,
         email: user.email,
         phoneNumber: user.phoneNumber,
+        token,
       },
-      // data: user, {Its bad way cuz its gonna show the password as well even tho its hashed}
     });
   } catch (error) {
     return res.status(500).json({
@@ -104,9 +109,13 @@ const loginUser = async (req, res) => {
       });
     }
 
+    // Generate Token
+    const token = generateToken(user._id);
+
     return res.status(200).json({
       success: true,
       message: "Logged in successfully",
+      token,
     });
   } catch (error) {
     return res.status(500).json({

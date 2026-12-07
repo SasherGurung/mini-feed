@@ -1,14 +1,5 @@
 const express = require("express");
 
-const {
-  getPosts,
-  getPostById,
-  createPost,
-  updatePost,
-  deletePost,
-} = require("./controller/posts/postsController");
-const { registerUser, loginUser } = require("./controller/auth/authController");
-
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
